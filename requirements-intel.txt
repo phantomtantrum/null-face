@@ -1,0 +1,5 @@
+# Intel Mac (x86_64): the last MediaPipe with an Intel macOS build. Python 3.9-3.12. NOT tested by the author.
+mediapipe==0.10.21
+numpy<2
+pyvirtualcam>=0.11,<1
+certifi

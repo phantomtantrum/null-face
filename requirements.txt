@@ -1,0 +1,6 @@
+# Apple Silicon (arm64). Tested: Python 3.12, mediapipe 1.4.0, pyvirtualcam 0.15.0
+mediapipe==1.4.0
+pyvirtualcam>=0.11,<1
+numpy
+certifi
+# opencv-contrib-python is pulled in by mediapipe; do NOT add opencv-python next to it

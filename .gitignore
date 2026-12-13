@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# downloaded on first run
+models/
+
+# local user state
+settings.json
+
+# local test captures
+screenshots/
