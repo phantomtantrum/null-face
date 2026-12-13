@@ -7,279 +7,181 @@
   <img alt="python" src="https://img.shields.io/badge/Python-3.10–3.13-3776AB?logo=python&logoColor=white">
   <img alt="mediapipe" src="https://img.shields.io/badge/MediaPipe-Face%20Landmarker-7c6cff">
   <img alt="obs" src="https://img.shields.io/badge/OBS-Virtual%20Camera-302E31?logo=obsstudio&logoColor=white">
-  <img alt="offline" src="https://img.shields.io/badge/обробка-100%25%20локально-2ea043">
+  <img alt="offline" src="https://img.shields.io/badge/processing-100%25%20local-2ea043">
 </p>
 
-<h3 align="center">Маска на обличчя у вебкамері. Жодного пікселя обличчя на виході.</h3>
+# null-face
 
-**null-face** читає фізичну камеру MacBook, знаходить обличчя, закриває **саме
-обличчя** (від лінії волосся до підборіддя, від скроні до скроні) мозаїкою або
-«розмиттям» і віддає результат в **OBS Virtual Camera**. У Zoom, Google Meet,
-Telegram чи браузері ви обираєте цю камеру замість вбудованої.
-
-Волосся, вуха, шия, одяг і фон лишаються чіткими. Маска повторює форму
-обличчя, повертається і звужується разом з ним.
+A face mask for your webcam on macOS. null-face reads the physical camera,
+covers your face from hairline to chin, and sends the result to **OBS Virtual
+Camera**, which you can pick in Zoom, Google Meet, Telegram or a browser. Hair,
+ears, clothes and background stay sharp.
 
 > [!IMPORTANT]
-> Усередині маски немає жодного пікселя з камери і нічого, що з них обчислено.
-> Звичайна мозаїка чи розмиття усереднюють справжні пікселі, тому зберігають
-> тон шкіри, а за багатьма кадрами обличчя можна частково відновити. Тут
-> мозаїка і розмиття малюються процедурно й лише *виглядають* як мозаїка та
-> розмиття. Відновлювати нічого.
+> Nothing inside the mask comes from your face. An ordinary mosaic or blur
+> averages real pixels, so it keeps skin tone, and a face can be partly
+> recovered from many frames. Here the mosaic and the blur are generated
+> textures that only look like the real effects.
 
-## Зміст
+- **Fails closed.** No face found, or an error: the whole frame is blurred. If
+  that fails too, the frame is black.
+- **Local.** Video is never uploaded or written to disk.
+- **Testable.** `audit.py` looks for leaks on your own camera.
 
-- [Що вміє](#що-вміє)
-- [Швидкий старт](#швидкий-старт)
-- [Керування](#керування)
-- [Параметри запуску](#параметри-запуску)
-- [Як визначається маска](#як-визначається-маска)
-- [Як влаштований захист](#як-влаштований-захист)
-- [Самоперевірка на вашій камері](#самоперевірка-на-вашій-камері)
-- [Чесний список обмежень](#чесний-список-обмежень)
-- [Файли](#файли)
+## Quick start
 
-## Що вміє
-
-| | |
-|---|---|
-| **Точна маска** | 478 точок обличчя, сегментація шкіри і друга незалежна детекція на кожному кадрі |
-| **Процедурний вміст** | 4 стилі та 3 палітри, жодна з яких не є тоном шкіри |
-| **Безпечні відмови** | обличчя не знайдено або сталася помилка: розмивається весь кадр, у крайньому разі кадр чорний |
-| **Кнопка «паніка»** | `Enter` миттєво розмиває весь кадр |
-| **Декілька облич** | закриваються всі знайдені |
-| **Самоаудит** | `audit.py` міряє витоки на вашій камері незалежним детектором |
-| **Усе локально** | відео нікуди не надсилається і на диск не пишеться |
-
-## Швидкий старт
-
-1. **Завантажте проєкт:**
+1. **Get the code.**
 
    ```bash
    git clone https://github.com/phantomtantrum/null-face.git
-   cd null-face
    ```
 
-2. **Встановіть [OBS Studio](https://obsproject.com) 30 або новішу** (на
-   macOS 13+ старіші не працюють з pyvirtualcam). Завантажте, перетягніть у
-   «Програми».
+2. **Install [OBS Studio](https://obsproject.com) 30 or newer** and register its
+   virtual camera once:
+   1. Open OBS and click **Start Virtual Camera**.
+   2. Allow the extension in System Settings → General → Login Items &
+      Extensions → Camera Extensions.
+   3. Click **Start Virtual Camera** again, then **Stop Virtual Camera**.
+   4. Quit OBS. You don't need to run it again.
 
-3. **Один раз зареєструйте віртуальну камеру:** відкрийте OBS → у панелі
-   Controls натисніть **Start Virtual Camera** → macOS попросить дозволити
-   системне розширення (System Settings → General → Login Items & Extensions →
-   Camera Extensions, увімкнути OBS) → знову Start Virtual Camera → **Stop
-   Virtual Camera** → закрийте OBS. Далі сам OBS запускати не потрібно.
+3. **Double-click `run.command`.** The first run takes a few minutes: it creates
+   `.venv`, installs dependencies and downloads the MediaPipe models (≈20 MB).
+   If macOS refuses to open the file, right-click it and choose Open.
 
-4. **Двічі клацніть `run.command`** у Finder (або `./run.command` у Terminal).
-   Перший запуск сам створить віртуальне оточення `.venv`, поставить
-   залежності (кілька хвилин) і завантажить моделі MediaPipe (≈20 МБ).
-   - Якщо macOS не дає відкрити файл: правою кнопкою → Open.
-   - Потрібен Python 3.10–3.13 (Apple Silicon) або 3.9–3.12 (Intel). Якщо
-     такого немає, лаунчер запропонує встановити Python 3.12 з python.org або
-     завантажити його через `uv`.
+4. **Allow camera access for Terminal** when macOS asks. You can change this
+   later in System Settings → Privacy & Security → Camera.
 
-5. **Дозвіл на камеру:** при першому запуску macOS запитає дозвіл для
-   Terminal. Якщо відмовили: System Settings → Privacy & Security → Camera →
-   увімкнути Terminal, і запустити ще раз.
+5. **Select OBS Virtual Camera** in your call app. If it isn't listed, restart
+   that app.
 
-6. У Zoom / Meet / Telegram / браузері оберіть камеру **OBS Virtual Camera**.
-   Якщо її немає у списку, перезапустіть цю програму-клієнт (списки камер
-   читаються при старті).
+You need Python 3.10–3.13 on Apple Silicon, or 3.9–3.12 on Intel. If it's
+missing, `run.command` offers ways to get it.
 
 > [!WARNING]
-> Якщо в застосунку для дзвінків вибрана вбудована камера, null-face нічим не
-> допоможе. Перевіряйте вибір камери перед кожним дзвінком.
+> null-face can't help if your call app is set to the built-in camera. Check the
+> selected camera before every call.
 
-## Керування
+## Controls
 
-Вікно перегляду показує той самий кадр, що йде у віртуальну камеру (плюс
-службові написи зверху, яких у вихідному відео немає).
+The preview window shows what others see. Only you see the text on top of it.
 
-| Клавіша | Дія |
+| Key | Action |
 |---|---|
-| `1` | **mosaic**: спокійна мозаїка, плями повільно пливуть |
-| `2` | **mosaic-live**: «жива» мозаїка, блоки мерехтять і зсуваються рядами |
-| `3` | **soft**: вигляд сильного розмиття з розтушованим краєм |
-| `4` | **glass**: матове скло, щільне й однорідне, з легким зерном |
-| `Space` | наступний стиль |
-| `0` або `c` | палітра: gray (сірий) → term (зелений «термінальний») → violet (синьо-фіолетовий) |
-| `-` / `=` | слабше / сильніше: для мозаїки розмір блоків, для розмиття сила і ширина розтушовки |
-| `Enter` або `b` | **«паніка»**: розмити весь кадр (ще раз: повернути) |
-| `m` | дзеркало |
-| `h` | сховати/показати написи |
-| `Esc` або `q` | вихід |
+| `1` | **mosaic**: calm, slowly drifting blocks |
+| `2` | **mosaic-live**: flickering blocks with row glitches |
+| `3` | **soft**: looks like a heavy blur |
+| `4` | **glass**: frosted glass with light grain |
+| `Space` | next style |
+| `0` or `c` | palette: gray → term (green) → violet |
+| `-` / `=` | weaker / stronger; changes the look, not the privacy |
+| `Enter` or `b` | **panic**: blur the whole frame; press again to undo |
+| `m` | mirror |
+| `h` | hide the text |
+| `Esc` or `q` | quit |
 
-Клавіші працюють, коли активне вікно перегляду. Цифри, `Space`, `-`, `=`,
-`Enter` та `Esc` не залежать від розкладки; літерні клавіші розпізнаються і в
-латинській, і в українській розкладці.
+Keys work while the preview window is active, in both English and Ukrainian
+layouts. Your style, palette and strength are saved in `settings.json`.
 
-Стиль, палітра, розмір блоків і сила розмиття зберігаються у `settings.json`
-поруч із програмою і підхоплюються при наступному запуску.
+To run without a window, double-click `run_background.command`. Stop it with
+`Ctrl+C`.
 
-Межі регуляторів: мозаїка від 8 до 30 блоків на ширину обличчя, розмиття від 1
-до 10. На приватність вони не впливають, це лише вигляд: за будь-якого
-значення маска однаково непрозора.
+## Options
 
-**Фоновий режим без вікна:** двічі клацніть `run_background.command`
-(зупинка: `Ctrl+C` або закрити вікно Terminal). Використовуються збережені
-налаштування або параметри запуску.
+| Option | Default | What it does |
+|---|---|---|
+| `--style` | last used | `mosaic`, `mosaic-live`, `soft`, `glass` |
+| `--palette` | last used | `gray`, `term`, `violet` |
+| `--list-cameras` | | list cameras and their numbers |
+| `--camera N` | first physical | camera to read |
+| `--max-faces N` | 2 | how many faces to cover |
+| `--margin PX` | 3 | extra pixels around the face |
+| `--hold-frames N` | 6 | frames to keep the mask after the face is lost; `0` blurs at once |
+| `--no-seg` | off | skip segmentation: faster, but the forehead is less exact |
+| `--mirror` | off | mirror the output |
+| `--no-preview` | off | no window |
+| `--no-vcam` | off | preview only |
 
-## Параметри запуску
+Example: `./run.command --style glass --margin 8`. For the full list, run
+`./run.command --help`.
 
-```bash
-./run.command --style glass          # стиль: mosaic mosaic-live soft glass
-./run.command --palette violet       # палітра: gray term violet
-./run.command --list-cameras         # показати камери та їхні номери
-./run.command --camera 1             # номер фізичної камери
-./run.command --no-preview           # без вікна
-./run.command --no-vcam              # лише перегляд, без віртуальної камери
-./run.command --margin 8             # запас навколо контуру в пікселях (типово 3)
-./run.command --no-seg               # без сегментації: швидше, але лоб закривається менш точно
-./run.command --hold-frames 6        # скільки кадрів тримати маску при втраті трекінгу (0 = одразу розмивати кадр)
-./run.command --mirror               # дзеркальний вихід
-./run.command --max-faces 2          # скільки облич закривати
-```
-
-## Як визначається маска
-
-Усе, що стосується питання «де обличчя», живе в одному модулі
-[`facemask.py`](facemask.py). Решта програми бере маску тільки з нього. На
-кожному кадрі:
-
-1. **Точки обличчя.** MediaPipe Face Landmarker дає 478 точок. Базовий контур
-   це опукла оболонка всіх точок: вона йде по щелепі, щоках і скронях,
-   звужується при повороті голови і включає кінчик носа, який біля профілю
-   виходить за «овал обличчя».
-2. **Сегментація.** Модель MediaPipe selfie multiclass для кожного пікселя
-   каже, чи це шкіра обличчя. Вона добудовує контур угору до справжньої лінії
-   волосся, куди точки не дістають. Сегментація приймається лише у вузькій
-   смузі навколо контуру і у вищій смузі над лобом, тому не розтікається на
-   шию, вухо чи руку.
-3. **Друга детекція.** Трекер у відеорежимі може на кадр-два поставити контур
-   не туди при різкому русі, а з рукою на обличчі «застрягти» на замалому
-   контурі. Тому на кожному кадрі працює ще одна детекція, без пам'яті про
-   попередні кадри і на дзеркальній копії кадру. Її контур додається до
-   маски; якщо дві детекції розходяться, маска розширюється на величину
-   розбіжності.
-4. **Рух.** Контур згладжується в часі (фільтр One Euro), щоб край не тремтів,
-   коли ви нерухомі; сирий контур поточного кадру завжди теж входить у маску,
-   тож згладжування нічого не відкриває. Під час руху контур розтягується
-   вздовж руху на пів кадру в обидва боки (там, де змаз), а сегментації
-   довіряють у ширшій смузі. Коли рух спинився, маска повертається до точного
-   контуру.
-5. **Круті ракурси.** Біля профілю і з сильно піднятим чи опущеним
-   підборіддям точки менш точні, тому запас росте з кутом (до ~8 % висоти
-   обличчя).
-6. **Край.** Розтушовка 3 пікселі, цілком зовні контуру.
-
-Запас `--margin` типово 3 пікселі.
-
-## Як влаштований захист
+## How it works
 
 ```mermaid
 flowchart LR
-    cam["Фізична камера"] --> det{"Обличчя<br/>знайдено?"}
-    det -- так --> mask["Непрозора<br/>процедурна маска"]
-    det -- ні --> blur["Розмиття всього кадру<br/>(24×14 точок)"]
-    mask -. помилка .-> blur
-    blur -. помилка .-> black["Чорний кадр"]
+    cam["Physical camera"] --> det{"Face<br/>found?"}
+    det -- yes --> mask["Opaque<br/>generated mask"]
+    det -- no --> blur["Whole frame blurred<br/>(24×14 points)"]
+    mask -. error .-> blur
+    blur -. error .-> black["Black frame"]
     mask --> vcam(["OBS Virtual Camera"])
     blur --> vcam
     black --> vcam
 ```
 
-- **Кадр або закритий, або розмитий.** Обличчя знайдено → непрозора маска по
-  контуру обличчя; не знайдено → розмиття всього кадру (кадр стискається до
-  24×14 точок). Будь-яка помилка в обробці теж веде до розмиття, а якщо й воно
-  не вдалося, то до чорного кадру. Сирий кадр у віртуальну камеру не
-  передається ніколи.
-- **Вміст маски не залежить від камери.** Візерунок обчислюється лише з часу,
-  положення маски, вибраної палітри та одного числа, яскравості кімнати,
-  виміряної поза маскою. Пікселі під маскою в обчисленні не беруть участі.
-- **Короткі втрати трекінгу** (типово до 6 кадрів, ≈0,2 с): останній контур
-  лишається і росте на 15 % висоти обличчя за кадр, а всі пікселі «шкіри
-  обличчя», які бачить сегментація поруч, теж закриваються (на ці кілька
-  кадрів може закритись і вухо). Далі розмивається весь кадр.
-- **Джерело не може бути віртуальною камерою.** Камери з «OBS»/«Virtual» у
-  назві відкидаються; крім того, джерело має давати «живий» шум сенсора.
-- **Декілька облич:** закриваються всі знайдені (до `--max-faces`). Якщо одне
-  з кількох зникло, весь кадр розмивається на 1,5 с.
-- **Вікно перегляду не гальмує вихід:** камера, маска і віртуальна камера
-  працюють в окремому потоці.
+**Finding the face** ([`facemask.py`](facemask.py)), on every frame:
 
-## Самоперевірка на вашій камері
+1. MediaPipe Face Landmarker returns 478 points. Their convex hull is the base
+   contour.
+2. Skin segmentation extends the contour up to the real hairline. It only counts
+   in a narrow band around the contour, so it doesn't spread to the neck or
+   hands.
+3. A second detection runs on a mirrored copy of the frame with no memory of
+   earlier ones. It covers for the tracker when it lags or a hand confuses it. If
+   the two disagree, the mask grows.
+4. The contour is smoothed to stop jitter, but the current raw contour is always
+   included, so smoothing never uncovers anything. During motion the mask
+   stretches over the motion blur.
+
+**Filling the mask** ([`facecloak.py`](facecloak.py)). The texture depends only
+on time, mask position, palette and one number: room brightness measured outside
+the mask.
+
+**Losing the face.** The mask stays and grows for up to 6 frames (≈0.2 s), then
+the whole frame is blurred. If one of several faces disappears, the frame is
+blurred for 1.5 s.
+
+## Test it on your camera
 
 ```bash
 .venv/bin/python audit.py 60
 ```
 
-Працює справжній конвеєр, а окремий детектор (без трекінгу, на повному кадрі,
-поверненому на 8°, тобто на картинці, якої сама програма не бачить) каже, де
-справжнє обличчя. Для кожного кадру рахується:
+This runs the real program for 60 seconds while a separate detector looks for
+uncovered parts of your face. Turn your head, move fast, put a hand on your face.
+The report shows the worst leaks by head speed and how many pixels to add to
+`--margin` to cover them. Nothing is saved.
 
-- яка частка справжнього контуру обличчя лишилась відкритою і як глибоко
-  всередину контуру заходить відкрита ділянка;
-- кадр із витоком: відкрито більше 1 % контуру;
-- який додатковий `--margin` закрив би все;
-- чи залежить вміст маски від камери (маску малюють поверх вашого кадру і
-  поверх шуму, результат має збігтися до біта);
-- наскільки маска виходить за контур.
+The auditor uses the same MediaPipe model on a different picture, so it misses
+mistakes the model always makes. It also can't see the upper forehead: check that
+by eye in the preview.
 
-Результати розбиті за швидкістю руху голови. Під час тесту крутіть головою,
-нахиляйте її, рухайтесь різко, кладіть руку на обличчя. Нічого не записується
-на диск.
+## Limitations
 
-> [!NOTE]
-> Межі цієї перевірки: аудитор це та сама модель MediaPipe, якій дали іншу
-> картинку. Він ловить відставання, «застряглі» й нестійкі контури, але
-> помилку, яку модель робить на будь-якій картинці, не помітить. Лоб вище
-> верхніх точок він не бачить: його перевіряйте оком у вікні перегляду.
+1. **Only the face is covered.** Hair, ears, face outline, clothes, room and
+   voice stay. People who know you may still recognise you.
+2. **Extra faces stay visible.** With the default `--max-faces 2`, a third person
+   in the frame is not covered.
+3. **A tight mask is not a 100% guarantee.** In a live test near profile, 1 frame
+   out of 987 had 1.2% of the face contour uncovered, a strip up to 6 px deep.
+   `--margin 9` would have covered it.
+4. **Posters and portraits can fool the detector.** If it finds a face on the
+   wall while missing yours, the frame is not blurred.
+5. **The whole-frame blur uses real pixels.** It is very coarse, but a light spot
+   where your head is remains visible.
+6. **Fast moves and steep angles** can briefly enlarge the mask over an ear or
+   hair, or blur the whole frame.
+7. **Tested at 1280×720, 30 fps on Apple Silicon.** Intel Macs are untested.
 
-## Чесний список обмежень
+## Files
 
-1. **Закривається тільки обличчя.** Форма обличчя (обрис маски), лінія
-   волосся, зачіска, вуха, шия, одяг, кімната і **голос** видимі. Це свідомий
-   вибір на користь охайної картинки; людину, яку добре знають, за цим можна
-   впізнати.
-2. **Тісна маска не дає стовідсоткової гарантії.** На свіжій живій перевірці
-   (голова повернута на 0,6–0,8 від профілю, майже нерухомо) 1 кадр із 987
-   мав 1,2 % контуру відкритим (смужка до 6 px біля краю); `--margin 9`
-   закрив би і його. Що крутіший ракурс, то менш точні точки.
-3. **Круті повороти.** Біля профілю маска стає більшою (запас росте з кутом)
-   і може зачепити пасмо волосся. Ще далі MediaPipe губить обличчя, і кадр
-   розмивається цілком; на тестах це траплялось частіше при повороті в один
-   бік, ніж в інший.
-4. **Різкі рухи.** На кілька кадрів маска розширюється і може закрити вухо;
-   коли обидві детекції губляться, маска тримається до 6 кадрів, потім
-   розмивається весь кадр. `--hold-frames 0` розмиває одразу: надійніше, але
-   картинка частіше блимає.
-5. **Це не справжні мозаїка й розмиття.** Міміки, погляду й руху губ не видно.
-6. **Розмиття всього кадру зроблене зі справжніх пікселів.** Воно дуже грубе
-   (24×14 точок), але світла пляма на місці голови лишається.
-7. **Усе тримається на MediaPipe.** Якщо він «знайде обличчя» на постері саме
-   тоді, коли ваше не бачить, кадр не розмиється. Не тримайте в кадрі
-   портретів.
-8. **Якщо в застосунку для дзвінків вибрана вбудована камера**, null-face
-   нічим не допоможе: перевіряйте вибір камери перед кожним дзвінком.
-9. **Одна роздільність:** 1280×720, 30 кадрів/с. Сегментація працює на GPU
-   (Metal); якщо GPU недоступний, вона перейде на CPU і обробка сповільниться
-   приблизно на 6 мс на кадр.
-10. **Intel Mac не перевірявся.**
-11. Написи у вікні перегляду латиницею: `cv2.putText` не вміє кирилицю.
-
-## Файли
-
-| Файл | Що це |
+| File | Purpose |
 |---|---|
-| [`run.command`](run.command) | запуск подвійним кліком (створює `.venv`, ставить залежності) |
-| [`run_background.command`](run_background.command) | те саме без вікна перегляду |
-| [`facecloak.py`](facecloak.py) | камера, ефекти, запобіжники, вікно перегляду, віртуальна камера |
-| [`facemask.py`](facemask.py) | визначення обличчя і точна маска (єдине джерело маски) |
-| [`audit.py`](audit.py) | самоперевірка на витоки |
-| `requirements.txt`, `requirements-intel.txt` | залежності для Apple Silicon та Intel |
-| `settings.json` | збережені стиль, палітра і сила ефекту (з'являється після першої зміни) |
-| `models/` | моделі MediaPipe: точки обличчя і сегментація (завантажуються самі, ≈20 МБ) |
+| [`run.command`](run.command) | launcher, sets everything up on first run |
+| [`run_background.command`](run_background.command) | same, without a window |
+| [`facecloak.py`](facecloak.py) | camera, effects, failsafes, preview, virtual camera |
+| [`facemask.py`](facemask.py) | decides where the face is |
+| [`audit.py`](audit.py) | leak test |
 
 ---
 
-<p align="center"><sub>Працює на <a href="https://ai.google.dev/edge/mediapipe/solutions/guide">MediaPipe</a>, <a href="https://opencv.org">OpenCV</a>, <a href="https://github.com/letmaik/pyvirtualcam">pyvirtualcam</a> та <a href="https://obsproject.com">OBS Studio</a>.</sub></p>
+<p align="center"><sub>Built on <a href="https://ai.google.dev/edge/mediapipe/solutions/guide">MediaPipe</a>, <a href="https://opencv.org">OpenCV</a>, <a href="https://github.com/letmaik/pyvirtualcam">pyvirtualcam</a> and <a href="https://obsproject.com">OBS Studio</a>.</sub></p>
